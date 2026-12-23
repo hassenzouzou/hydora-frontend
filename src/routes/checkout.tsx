@@ -164,14 +164,20 @@ function CheckoutPage() {
       };
 
       const response = (await createOrder(orderPayload)) as {
-        data?: { id?: number | string };
+        data?: { id?: number | string; documentId?: string };
         id?: number | string;
+        documentId?: string;
       };
-      const createdOrderId = response?.data?.id || response?.id || "0000";
+      const createdOrderId =
+        response?.data?.id ||
+        response?.id ||
+        response?.data?.documentId ||
+        response?.documentId ||
+        "0000";
 
       if (setOrder) {
         setOrder({
-          id: createdOrderId,
+          id: String(createdOrderId),
           createdAt: new Date().toISOString(),
           items: checkoutItems,
           customer: {

@@ -1,12 +1,14 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { useEffect, type ReactNode } from "react";
 import {
   Outlet,
   createRootRouteWithContext,
   useRouter,
+  useRouterState,
   HeadContent,
   Scripts,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { initMetaPixel, track } from "@/lib/meta-pixel";
 import { Toaster } from "sonner";
 
 import appCss from "../styles.css?url";
@@ -132,6 +134,22 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const pageKey = useRouterState({
+    select: (s) => `${s.location.pathname}${s.location.searchStr ?? ""}`,
+  });
+
+  // تحميل بكسل فيسبوك مرة واحدة عند بدء التطبيق
+  useEffect(() => {
+    initMetaPixel();
+  }, []);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const w = window as Window & { __lastTrackedPageKey?: string };
+    if (w.__lastTrackedPageKey === pageKey) return;
+    w.__lastTrackedPageKey = pageKey;
+    track("PageView", { page_path: pageKey });
+  }, [pageKey]);
 
   return (
     <QueryClientProvider client={queryClient}>

@@ -1,8 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Minus, Plus, Zap, Check, Shield, Truck, RotateCcw } from "lucide-react";
 import { formatPrice } from "@/lib/format";
+import { track } from "@/lib/meta-pixel";
 import { usePendingPurchaseStore } from "@/store/pending-purchase-store";
 import { useOrderStore } from "@/store/order-store";
 import { type Product } from "@/components/products/ProductCard";
@@ -197,6 +198,18 @@ function ProductDetailPage({ product }: { product: Product }) {
   const metaDetails = getProductMetaDetails(product);
   const fullImageUrl =
     metaDetails?.fullImageUrl || "https://placehold.co/600x600/e2e8f0/1e293b?text=No+Image";
+  // Meta Pixel: حدث مشاهدة المنتج (ViewContent)
+  useEffect(() => {
+    if (!product) return;
+    track("ViewContent", {
+      content_type: "product",
+      content_ids: [String(product.id)],
+      content_name: product.name,
+      value: Number(activePrice) || 0,
+      currency: "DZD",
+    });
+    // يُرسل عند فتح المنتج وعند تغيير السعة (لأن السعر يتغير معها)
+  }, [product, activePrice]);
 
   // Ensure page title and basic meta tags update on client when product data is available
   useEffect(() => {
@@ -230,7 +243,7 @@ function ProductDetailPage({ product }: { product: Product }) {
     if (ogImage) {
       ogImage.setAttribute("content", fullImageUrl);
     }
-  }, [product, metaDetails, fullImageUrl]);
+  }, [product, fullImageUrl]);
 
   let galleryUrls: string[] = [];
   const imagesObj = product.images as unknown as {
@@ -282,7 +295,7 @@ function ProductDetailPage({ product }: { product: Product }) {
     queryFn: getDeliveryRates,
   });
 
-  const wilayasList = ratesResponse?.data || [];
+  const wilayasList = useMemo<DeliveryRateItem[]>(() => ratesResponse?.data || [], [ratesResponse]);
 
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formData, setFormData] = useState({
@@ -368,10 +381,16 @@ function ProductDetailPage({ product }: { product: Product }) {
       };
 
       const response = (await createOrder(orderPayload)) as {
-        data?: { id?: number | string };
+        data?: { id?: number | string; documentId?: string };
         id?: number | string;
+        documentId?: string;
       };
-      const createdOrderId = response?.data?.id || response?.id || "0000";
+      const createdOrderId =
+        response?.data?.id ||
+        response?.id ||
+        response?.data?.documentId ||
+        response?.documentId ||
+        "0000";
 
       if (setOrder) {
         setOrder({

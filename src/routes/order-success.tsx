@@ -37,6 +37,7 @@ export const Route = createFileRoute("/order-success")({
 
 function OrderSuccessPage() {
   const order = useOrderStore((s) => s.lastOrder);
+
   if (!order) return <Navigate to="/" />;
 
   const dateStr = new Date(order.createdAt).toLocaleString("ar-DZ", {
